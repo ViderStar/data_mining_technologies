@@ -1,0 +1,451 @@
+\documentclass[14pt,a4paper]{extarticle}
+\input{../../preamble}
+
+\begin{document}
+
+% ============================================================
+% TITLE PAGE
+% ============================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+
+\textbf{МИНИСТЕРСТВО ОБРАЗОВАНИЯ РЕСПУБЛИКИ БЕЛАРУСЬ}
+
+\vspace{0.5cm}
+
+\textbf{<<Белорусский государственный университет\\информатики и радиоэлектроники>>}
+
+\vspace{1cm}
+
+Факультет компьютерных систем и сетей
+
+\vspace{0.3cm}
+
+Кафедра программного обеспечения информационных технологий
+
+\vspace{3cm}
+
+\textbf{ОТЧЕТ}
+
+по лабораторной работе №5
+
+\vspace{0.5cm}
+
+\textbf{<<Сверточные нейронные сети>>}
+
+\vspace{0.5cm}
+
+по дисциплине <<Технологии интеллектуального анализа данных>>
+
+\end{center}
+
+\vspace{3cm}
+
+\noindent
+\begin{tabular}{@{}p{0.48\textwidth}p{0.48\textwidth}@{}}
+& Выполнил: \\
+& Лебедевич Артем Владимирович, \\
+& магистрант группы 556301 \\
+& \\
+& Преподаватель: \\
+& Голда Ольга Алексеевна, \\
+& к.э.н., зав. кафедрой ПОИТ \\
+\end{tabular}
+
+\vfill
+
+\begin{center}
+Минск, 2026 г.
+\end{center}
+
+\end{titlepage}
+
+% ============================================================
+\tableofcontents
+
+% ============================================================
+\section{Теоретические сведения}
+% ============================================================
+
+\subsection{Основы сверточных нейронных сетей}
+
+Сверточные нейронные сети (Convolutional Neural Networks, CNN) представляют собой класс глубоких нейронных сетей, специально разработанных для обработки данных, имеющих пространственную структуру, таких как изображения. В отличие от полносвязных сетей, CNN используют три ключевых архитектурных принципа: локальная связность, разделяемые веса и пространственная подвыборка.
+
+Типичная архитектура CNN состоит из чередующихся сверточных слоев и слоев подвыборки, за которыми следуют один или несколько полносвязных слоев. Входной сигнал $\mathbf{X} \in \mathbb{R}^{H \times W \times C}$, где $H$ --- высота, $W$ --- ширина, $C$ --- количество каналов, последовательно проходит через каскад преобразований, формирующих иерархию признаков от низкоуровневых (границы, текстуры) к высокоуровневым (объекты, сцены).
+
+Основные преимущества CNN перед полносвязными сетями:
+\begin{itemize}
+    \item разделение весов (parameter sharing) существенно сокращает число обучаемых параметров;
+    \item локальная связность (sparse connectivity) обеспечивает обнаружение локальных паттернов;
+    \item эквивариантность к сдвигу (translation equivariance) позволяет распознавать объект независимо от его положения.
+\end{itemize}
+
+Формально, пусть входное изображение задано тензором $\mathbf{X}^{(0)}$. Тогда выход $l$-го слоя сети определяется рекурсивно:
+\begin{equation}
+\mathbf{X}^{(l)} = f^{(l)}\!\left(\mathbf{X}^{(l-1)}; \boldsymbol{\theta}^{(l)}\right),
+\end{equation}
+где $f^{(l)}$ --- функция преобразования слоя (свертка, пулинг, активация и т.\,д.), $\boldsymbol{\theta}^{(l)}$ --- обучаемые параметры $l$-го слоя.
+
+\subsection{Сверточные слои и фильтры}
+
+Сверточный слой является основным строительным блоком CNN. Операция двумерной дискретной свертки для одного канала определяется как:
+\begin{equation}
+S(i,j) = (\mathbf{X} * \mathbf{K})(i,j) = \sum_{m=0}^{k_h - 1} \sum_{n=0}^{k_w - 1} \mathbf{X}(i+m,\, j+n) \cdot \mathbf{K}(m,n),
+\end{equation}
+где $\mathbf{X}$ --- входная карта признаков, $\mathbf{K} \in \mathbb{R}^{k_h \times k_w}$ --- ядро свертки (фильтр).
+
+Для многоканального входа $\mathbf{X} \in \mathbb{R}^{H \times W \times C_{\text{in}}}$ с $N$ фильтрами выход сверточного слоя вычисляется как:
+\begin{equation}
+\mathbf{Y}_{n}(i,j) = b_n + \sum_{c=1}^{C_{\text{in}}} \sum_{m=0}^{k_h-1} \sum_{n=0}^{k_w-1} \mathbf{W}_{n,c}(m,n) \cdot \mathbf{X}_c(i \cdot s + m,\; j \cdot s + n),
+\end{equation}
+где $\mathbf{W}_{n,c}$ --- фильтр для $n$-го выходного и $c$-го входного канала, $b_n$ --- смещение, $s$ --- шаг (stride).
+
+Размер выходной карты признаков определяется формулой:
+\begin{equation}
+O = \left\lfloor \frac{W - K + 2P}{S} \right\rfloor + 1,
+\end{equation}
+где $W$ --- размер входа, $K$ --- размер ядра, $P$ --- дополнение нулями (padding), $S$ --- шаг свертки. При использовании padding~$=$~<<same>> выходной размер совпадает с входным: $P = \lfloor K/2 \rfloor$.
+
+Общее количество обучаемых параметров сверточного слоя:
+\begin{equation}
+N_{\text{params}} = N \cdot (C_{\text{in}} \cdot k_h \cdot k_w + 1),
+\end{equation}
+где $N$ --- количество фильтров.
+
+\subsection{Слои подвыборки (Pooling)}
+
+Слои подвыборки (пулинга) выполняют пространственное сжатие карт признаков, уменьшая их размерность и обеспечивая определённую степень инвариантности к малым сдвигам.
+
+Операция max-pooling с окном $p \times p$ и шагом $s$ определяется как:
+\begin{equation}
+Y(i,j) = \max_{0 \le m < p,\; 0 \le n < p} X(i \cdot s + m,\; j \cdot s + n).
+\end{equation}
+
+Операция average-pooling:
+\begin{equation}
+Y(i,j) = \frac{1}{p^2} \sum_{m=0}^{p-1} \sum_{n=0}^{p-1} X(i \cdot s + m,\; j \cdot s + n).
+\end{equation}
+
+Выходной размер после пулинга:
+\begin{equation}
+O_{\text{pool}} = \left\lfloor \frac{W - p}{s} \right\rfloor + 1.
+\end{equation}
+
+Max-pooling наиболее широко используется на практике, поскольку сохраняет наиболее активированные признаки и обеспечивает лучшую инвариантность к малым деформациям.
+
+Global Average Pooling (GAP) вычисляет среднее по всей пространственной размерности:
+\begin{equation}
+y_c = \frac{1}{H \cdot W} \sum_{i=1}^{H} \sum_{j=1}^{W} X_c(i,j),
+\end{equation}
+и часто используется перед финальным классификационным слоем вместо полносвязных слоев, существенно сокращая число параметров.
+
+\subsection{Функции активации}
+
+Функции активации вводят нелинейность в модель, обеспечивая возможность аппроксимации произвольных функций.
+
+\textbf{ReLU} (Rectified Linear Unit) --- наиболее распространённая функция активации в CNN:
+\begin{equation}
+f(x) = \max(0, x) = \begin{cases} x, & \text{если } x > 0, \\ 0, & \text{иначе}. \end{cases}
+\end{equation}
+
+Производная ReLU:
+\begin{equation}
+f'(x) = \begin{cases} 1, & \text{если } x > 0, \\ 0, & \text{иначе}. \end{cases}
+\end{equation}
+
+\textbf{Leaky ReLU} решает проблему <<умирающих нейронов>>:
+\begin{equation}
+f(x) = \begin{cases} x, & \text{если } x > 0, \\ \alpha x, & \text{иначе}, \end{cases}
+\end{equation}
+где $\alpha$ --- малая положительная константа (обычно $\alpha = 0.01$).
+
+\textbf{Сигмоида} используется для бинарной классификации:
+\begin{equation}
+\sigma(x) = \frac{1}{1 + e^{-x}}, \quad \sigma'(x) = \sigma(x)(1 - \sigma(x)).
+\end{equation}
+
+\textbf{Softmax} применяется в выходном слое для многоклассовой классификации:
+\begin{equation}
+\text{softmax}(x_i) = \frac{e^{x_i}}{\displaystyle\sum_{j=1}^{K} e^{x_j}}, \quad i = 1, \ldots, K,
+\end{equation}
+где $K$ --- число классов. Выходные значения $\text{softmax}$ интерпретируются как вероятности принадлежности к каждому классу.
+
+\subsection{Регуляризация (Dropout, Batch Normalization)}
+
+\textbf{Dropout} --- метод регуляризации, при котором во время обучения каждый нейрон с вероятностью $p$ обнуляется:
+\begin{equation}
+\tilde{h}_i = r_i \cdot h_i, \quad r_i \sim \text{Bernoulli}(1 - p),
+\end{equation}
+где $h_i$ --- выход нейрона, $r_i$ --- маска. На этапе инференса все нейроны активны, но их выходы масштабируются множителем $(1-p)$ (либо используется inverted dropout, при котором масштабирование выполняется на этапе обучения).
+
+Dropout эффективно создаёт ансамбль из $2^n$ подсетей (где $n$ --- число нейронов), что уменьшает переобучение и повышает обобщающую способность модели.
+
+\textbf{Batch Normalization} нормализует активации внутри мини-батча:
+\begin{equation}
+\hat{x}_i = \frac{x_i - \mu_{\mathcal{B}}}{\sqrt{\sigma^2_{\mathcal{B}} + \varepsilon}}, \quad y_i = \gamma \hat{x}_i + \beta,
+\end{equation}
+где:
+\begin{equation}
+\mu_{\mathcal{B}} = \frac{1}{m} \sum_{i=1}^{m} x_i, \quad \sigma^2_{\mathcal{B}} = \frac{1}{m} \sum_{i=1}^{m} (x_i - \mu_{\mathcal{B}})^2,
+\end{equation}
+$\gamma$ и $\beta$ --- обучаемые параметры масштаба и сдвига, $\varepsilon$ --- малая константа для численной устойчивости, $m$ --- размер мини-батча.
+
+Batch Normalization ускоряет сходимость, позволяет использовать более высокие learning rate и оказывает регуляризующий эффект, снижая зависимость от инициализации весов.
+
+\subsection{Архитектуры CNN (LeNet, VGG, ResNet — обзор)}
+
+\textbf{LeNet-5} (1998, Y.\,LeCun) --- одна из первых сверточных сетей, предназначенная для распознавания рукописных цифр. Архитектура включает два сверточных слоя (фильтры $5 \times 5$), два слоя подвыборки (average pooling) и три полносвязных слоя. Общее число параметров --- около 60~000. LeNet-5 продемонстрировала высокую эффективность на задаче распознавания почтовых индексов и стала основой для последующих архитектур.
+
+\textbf{VGGNet} (2014, K.\,Simonyan, A.\,Zisserman) --- семейство архитектур, использующих исключительно малые фильтры $3 \times 3$. Основная идея --- замена одного фильтра $7 \times 7$ стеком из трёх фильтров $3 \times 3$, что обеспечивает то же рецептивное поле при меньшем числе параметров:
+\begin{equation}
+3 \times (3^2 \cdot C^2) = 27C^2 < 7^2 \cdot C^2 = 49C^2.
+\end{equation}
+
+VGG-16 содержит 13 сверточных и 3 полносвязных слоя (около 138~млн параметров). Характерная особенность --- удвоение числа фильтров при уменьшении пространственного размера вдвое.
+
+\textbf{ResNet} (2015, K.\,He et al.) --- архитектура, введшая механизм остаточных связей (skip connections), позволяющий обучать сети с сотнями и тысячами слоев. Остаточный блок определяется как:
+\begin{equation}
+\mathbf{y} = \mathcal{F}(\mathbf{x},\, \{W_i\}) + \mathbf{x},
+\end{equation}
+где $\mathcal{F}(\mathbf{x},\, \{W_i\})$ --- остаточное отображение, $\mathbf{x}$ --- входной сигнал. Если размерности $\mathcal{F}$ и $\mathbf{x}$ не совпадают, используется линейная проекция:
+\begin{equation}
+\mathbf{y} = \mathcal{F}(\mathbf{x},\, \{W_i\}) + W_s \mathbf{x}.
+\end{equation}
+
+Остаточные связи решают проблему затухающих градиентов (vanishing gradients), поскольку градиент может свободно протекать через identity mapping. ResNet-152 достигла ошибки 3.57\% top-5 на ImageNet, превзойдя человеческий уровень (5.1\%).
+
+% ============================================================
+\section{Практическая часть}
+% ============================================================
+
+\subsection{Описание набора данных CIFAR-10}
+
+CIFAR-10 --- эталонный набор данных для задач классификации изображений, содержащий 60\,000 цветных изображений размером $32 \times 32$ пикселей, распределённых по 10 классам: самолет (airplane), автомобиль (automobile), птица (bird), кошка (cat), олень (deer), собака (dog), лягушка (frog), лошадь (horse), корабль (ship) и грузовик (truck). Каждый класс содержит по 6\,000 изображений. Обучающая выборка включает 50\,000, тестовая --- 10\,000 изображений. Каждый пиксель представлен тремя каналами RGB со значениями от 0 до 255.
+
+На рисунке~\ref{fig:sample_images} представлены примеры изображений из каждого класса.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../figures/sample_images.png}
+\caption{Примеры изображений из набора данных CIFAR-10}
+\label{fig:sample_images}
+\end{figure}
+
+Распределение классов в обучающей выборке представлено на рисунке~\ref{fig:class_distribution}. Набор данных является сбалансированным --- каждый класс содержит одинаковое количество образцов.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/class_distribution.png}
+\caption{Распределение классов в обучающей выборке CIFAR-10}
+\label{fig:class_distribution}
+\end{figure}
+
+\subsection{Предобработка данных}
+
+Предобработка данных включала следующие этапы:
+\begin{enumerate}
+    \item нормализация значений пикселей из диапазона $[0, 255]$ в $[0, 1]$ путём деления на 255;
+    \item one-hot кодирование меток классов (вектор длины 10);
+    \item разделение обучающей выборки на тренировочную (80\%) и валидационную (20\%) части.
+\end{enumerate}
+
+Нормализация обеспечивает лучшую сходимость градиентного спуска, а one-hot кодирование необходимо для использования функции потерь categorical crossentropy.
+
+\subsection{Базовая архитектура CNN}
+
+Базовая модель CNN построена с использованием Keras Sequential API и включает следующие слои:
+\begin{enumerate}
+    \item Conv2D(32, $3 \times 3$, relu, padding=same) --- 32 фильтра размером $3 \times 3$;
+    \item Conv2D(32, $3 \times 3$, relu, padding=same);
+    \item MaxPooling2D($2 \times 2$) --- уменьшение размера карты в 2 раза;
+    \item Dropout(0.25) --- регуляризация;
+    \item Conv2D(64, $3 \times 3$, relu, padding=same) --- 64 фильтра;
+    \item Conv2D(64, $3 \times 3$, relu, padding=same);
+    \item MaxPooling2D($2 \times 2$);
+    \item Dropout(0.25);
+    \item Flatten --- преобразование в одномерный вектор;
+    \item Dense(512, relu) --- полносвязный слой;
+    \item Dropout(0.5);
+    \item Dense(10, softmax) --- выходной слой.
+\end{enumerate}
+
+Размерность тензоров на каждом этапе: $32 \times 32 \times 3 \to 32 \times 32 \times 32 \to 16 \times 16 \times 32 \to 16 \times 16 \times 64 \to 8 \times 8 \times 64 \to 4096 \to 512 \to 10$.
+
+\subsection{Обучение модели}
+
+Модель скомпилирована с функцией потерь categorical crossentropy и оптимизатором Adam. Обучение проводилось в течение 20 эпох с размером мини-батча 64 и валидационным разделением 20\%.
+
+Функция потерь categorical crossentropy определяется как:
+\begin{equation}
+\mathcal{L} = -\frac{1}{N} \sum_{i=1}^{N} \sum_{k=1}^{K} y_{ik} \log(\hat{y}_{ik}),
+\end{equation}
+где $y_{ik}$ --- истинная метка (one-hot), $\hat{y}_{ik}$ --- предсказанная вероятность.
+
+Оптимизатор Adam использует адаптивную скорость обучения с экспоненциально затухающими средними градиента и квадрата градиента:
+\begin{equation}
+m_t = \beta_1 m_{t-1} + (1 - \beta_1) g_t, \quad v_t = \beta_2 v_{t-1} + (1 - \beta_2) g_t^2,
+\end{equation}
+\begin{equation}
+\theta_{t+1} = \theta_t - \frac{\eta}{\sqrt{\hat{v}_t} + \varepsilon} \hat{m}_t,
+\end{equation}
+где $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$ --- коррекция смещения.
+
+Графики потерь и точности при обучении базовой модели приведены на рисунках~\ref{fig:loss_base}~и~\ref{fig:acc_base}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/training_loss_base.png}
+\caption{Потери при обучении базовой модели CNN}
+\label{fig:loss_base}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/training_accuracy_base.png}
+\caption{Точность при обучении базовой модели CNN}
+\label{fig:acc_base}
+\end{figure}
+
+\subsection{Оценка качества}
+
+Для оценки качества модели использовались следующие метрики: accuracy, precision, recall и F1-score для каждого класса. Матрица ошибок позволяет визуально оценить, какие классы модель путает между собой.
+
+Матрица ошибок базовой модели представлена на рисунке~\ref{fig:cm_base}, точность по каждому классу --- на рисунке~\ref{fig:per_class_base}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/confusion_matrix_base.png}
+\caption{Матрица ошибок базовой модели}
+\label{fig:cm_base}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/per_class_accuracy_base.png}
+\caption{Точность по классам --- базовая модель}
+\label{fig:per_class_base}
+\end{figure}
+
+Примеры неверно классифицированных изображений представлены на рисунке~\ref{fig:misclassified}. Модель чаще всего путает семантически схожие классы (кошка/собака, автомобиль/грузовик).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/misclassified_examples.png}
+\caption{Примеры неверно классифицированных изображений}
+\label{fig:misclassified}
+\end{figure}
+
+\subsection{Визуализация фильтров}
+
+Фильтры первого сверточного слоя представляют собой низкоуровневые детекторы признаков. На рисунке~\ref{fig:filters} показаны 32 фильтра размером $3 \times 3 \times 3$ (три канала RGB).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/conv_filters_layer1.png}
+\caption{Визуализация фильтров первого сверточного слоя}
+\label{fig:filters}
+\end{figure}
+
+Карты признаков, полученные применением этих фильтров к тестовому изображению, представлены на рисунке~\ref{fig:feature_maps}. Различные фильтры выделяют разные признаки: горизонтальные и вертикальные границы, цветовые контрасты, текстуры.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/feature_maps_layer1.png}
+\caption{Карты признаков первого сверточного слоя}
+\label{fig:feature_maps}
+\end{figure}
+
+\subsection{Улучшение архитектуры}
+
+Улучшенная модель включает следующие модификации:
+\begin{itemize}
+    \item увеличение числа фильтров: 64, 128, 256 (вместо 32, 64);
+    \item добавление Batch Normalization после каждого сверточного слоя;
+    \item добавление третьего сверточного блока (256 фильтров);
+    \item Batch Normalization перед полносвязным слоем;
+    \item увеличение Dropout до 0.3 для сверточных блоков и 0.4 для третьего блока.
+\end{itemize}
+
+Графики обучения улучшенной модели представлены на рисунке~\ref{fig:training_improved}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../figures/training_improved.png}
+\caption{Обучение улучшенной модели CNN (потери и точность)}
+\label{fig:training_improved}
+\end{figure}
+
+Матрица ошибок улучшенной модели представлена на рисунке~\ref{fig:cm_improved}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/confusion_matrix_improved.png}
+\caption{Матрица ошибок улучшенной модели}
+\label{fig:cm_improved}
+\end{figure}
+
+\subsection{Сравнение архитектур}
+
+Сравнение метрик базовой и улучшенной моделей представлено на рисунке~\ref{fig:comparison}. Улучшенная модель демонстрирует более высокую точность на тестовой выборке за счёт использования Batch Normalization и увеличенной ёмкости сети.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/comparison_base_vs_improved.png}
+\caption{Сравнение базовой и улучшенной архитектур}
+\label{fig:comparison}
+\end{figure}
+
+Batch Normalization стабилизирует процесс обучения, уменьшая внутренний ковариатный сдвиг (internal covariate shift), что позволяет использовать более высокие скорости обучения и ускоряет сходимость. Увеличение числа фильтров повышает ёмкость модели, позволяя захватывать более разнообразные признаки.
+
+\subsection{Адаптация для других наборов данных}
+
+Для адаптации разработанной модели к другим наборам данных необходимы следующие изменения:
+
+\textbf{MNIST} (рукописные цифры, $28 \times 28 \times 1$): уменьшение входного размера, переход к одноканальному входу, уменьшение числа фильтров и слоев (задача значительно проще), изменение числа выходных нейронов на 10.
+
+\textbf{CIFAR-100} (100 классов, $32 \times 32 \times 3$): увеличение числа выходных нейронов до 100, увеличение ёмкости сети (больше фильтров и слоев), использование аугментации данных (горизонтальные отражения, случайные сдвиги, повороты), применение learning rate scheduling.
+
+\textbf{ImageNet} ($224 \times 224 \times 3$, 1000 классов): существенное увеличение архитектуры (VGG-16, ResNet-50/101/152), использование предобученных моделей (transfer learning), аугментация данных, обучение на GPU-кластерах, 1000 выходных нейронов.
+
+% ============================================================
+\section{Результаты}
+% ============================================================
+
+В ходе выполнения лабораторной работы были построены и обучены две модели сверточных нейронных сетей на наборе данных CIFAR-10:
+
+\begin{enumerate}
+    \item Базовая модель CNN с двумя сверточными блоками (32 и 64 фильтра) и полносвязным слоем на 512 нейронов с Dropout-регуляризацией.
+    \item Улучшенная модель CNN с тремя сверточными блоками (64, 128 и 256 фильтров), Batch Normalization после каждого сверточного слоя и усиленной Dropout-регуляризацией.
+\end{enumerate}
+
+Улучшенная модель продемонстрировала более высокую точность на тестовой выборке по сравнению с базовой. Визуализация фильтров первого слоя подтвердила, что сеть обучается выделять низкоуровневые признаки (границы, текстуры, цветовые градиенты). Анализ матрицы ошибок показал, что наибольшие сложности вызывают пары семантически схожих классов.
+
+% ============================================================
+\sectioncenter{Заключение}
+% ============================================================
+
+В ходе выполнения лабораторной работы изучены теоретические основы сверточных нейронных сетей, включая операцию свертки, слои подвыборки, функции активации, методы регуляризации и основные архитектуры (LeNet, VGG, ResNet).
+
+На практике реализованы две модели CNN для классификации изображений CIFAR-10. Базовая модель показала хорошие результаты, а улучшенная модель с Batch Normalization и увеличенным числом фильтров продемонстрировала улучшение точности. Проведена визуализация обученных фильтров и карт признаков, а также подробный анализ ошибок классификации.
+
+Полученные результаты подтверждают эффективность CNN для задач классификации изображений и демонстрируют влияние архитектурных решений (глубина сети, нормализация, регуляризация) на качество модели.
+
+% ============================================================
+\sectioncenter{Список использованных источников}
+% ============================================================
+
+\begin{enumerate}
+    \item LeCun, Y. et al. Gradient-based learning applied to document recognition // Proceedings of the IEEE. --- 1998. --- Vol.~86, No.~11. --- P.~2278--2324.
+    \item Simonyan, K., Zisserman, A. Very Deep Convolutional Networks for Large-Scale Image Recognition // arXiv preprint arXiv:1409.1556. --- 2014.
+    \item He, K. et al. Deep Residual Learning for Image Recognition // Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition. --- 2016. --- P.~770--778.
+    \item Srivastava, N. et al. Dropout: A Simple Way to Prevent Neural Networks from Overfitting // Journal of Machine Learning Research. --- 2014. --- Vol.~15. --- P.~1929--1958.
+    \item Ioffe, S., Szegedy, C. Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift // Proceedings of the 32nd ICML. --- 2015. --- P.~448--456.
+    \item Krizhevsky, A. Learning Multiple Layers of Features from Tiny Images. --- 2009.
+    \item Goodfellow, I., Bengio, Y., Courville, A. Deep Learning. --- MIT Press, 2016.
+    \item Kingma, D.P., Ba, J. Adam: A Method for Stochastic Optimization // arXiv preprint arXiv:1412.6980. --- 2014.
+    \item Chollet, F. Deep Learning with Python. --- Manning Publications, 2021.
+    \item TensorFlow Documentation [Электронный ресурс]. --- Режим доступа: \url{https://www.tensorflow.org/api_docs}. --- Дата доступа: 10.04.2026.
+\end{enumerate}
+
+\end{document}
